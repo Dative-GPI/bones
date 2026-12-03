@@ -91,6 +91,8 @@ export class ComposableFactory {
             const getting = computed(() => _pending.value > 0);
             const entity = ref<TDetails | null>(null) as Ref<TDetails | null>;
 
+            subscribersIds.push(service.subscribe("all", onEntityChanged(entity, apply)));
+
             const get = async (...args: TArgs) => {
                 _pending.value++;
                 try {
@@ -100,8 +102,6 @@ export class ComposableFactory {
                 finally {
                     _pending.value--;
                 }
-
-                subscribersIds.push(service.subscribe("all", onEntityChanged(entity, apply)));
 
                 return entity;
             }
@@ -127,10 +127,10 @@ export class ComposableFactory {
             const _pending = ref(0);
             const fetching = computed(() => _pending.value > 0);
             const _entities = ref<TInfos[]>([]) as Ref<TInfos[]>;
+            let lastArgs: TArgs | null = null;
 
-            const getMany = async (...args: TArgs) => {
+            const fetch = async (args: TArgs) => {
                 _pending.value++;
-
                 try {
                     _entities.value = await method(...args);
                     if (apply) apply(_entities)
@@ -138,18 +138,23 @@ export class ComposableFactory {
                 finally {
                     _pending.value--;
                 }
+            }
 
-                subscribersIds.push(service.subscribe("all", onCollectionChanged(_entities)));
-                subscribersIds.push(service.subscribe("reset", async () => {
-                    _pending.value++;
-                    try {
-                        _entities.value = await method(...args);
-                        if (apply) apply(_entities)
-                    }
-                    finally {
-                        _pending.value--;
-                    }
-                }));
+            let subscribed = false;
+
+            const getMany = async (...args: TArgs) => {
+                lastArgs = args;
+
+                await fetch(args);
+
+                // Subscribe once per instance, after the first successful fetch: a reset reloads the list with the last arguments
+                if (!subscribed) {
+                    subscribed = true;
+                    subscribersIds.push(service.subscribe("all", onCollectionChanged(_entities)));
+                    subscribersIds.push(service.subscribe("reset", () => {
+                        fetch(lastArgs!).catch(error => console.error(error));
+                    }));
+                }
 
                 return _entities;
             }
@@ -175,6 +180,8 @@ export class ComposableFactory {
             const creating = ref(false);
             const created = ref<TDetails | null>(null) as Ref<TDetails | null>;
 
+            subscribersIds.push(service.subscribe("all", onEntityChanged(created)));
+
             const create = async (...args: TArgs) => {
                 creating.value = true;
                 try {
@@ -184,8 +191,6 @@ export class ComposableFactory {
                 finally {
                     creating.value = false;
                 }
-
-                subscribersIds.push(service.subscribe("all", onEntityChanged(created)));
 
                 return created as Ref<TDetails>;
             }
@@ -211,6 +216,8 @@ export class ComposableFactory {
             const updating = ref(false);
             const updated = ref<TDetails | null>(null) as Ref<TDetails | null>;
 
+            subscribersIds.push(service.subscribe("all", onEntityChanged(updated)));
+
             const update = async (...args: TArgs) => {
                 updating.value = true;
                 try {
@@ -220,8 +227,6 @@ export class ComposableFactory {
                 finally {
                     updating.value = false;
                 }
-
-                subscribersIds.push(service.subscribe("all", onEntityChanged(updated)));
 
                 return updated.value as Ref<TDetails>;
             }
