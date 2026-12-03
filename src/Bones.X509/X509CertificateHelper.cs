@@ -128,37 +128,47 @@ namespace Bones.X509
             return certCollection.Export(X509ContentType.Pkcs12, password);
         }
 
+        /// <summary>
+        /// True when <paramref name="leaf"/> chains up to <paramref name="root"/>, through the given intermediates if any,
+        /// with valid signatures and validity periods. Only the root is trusted: an intermediate that is not itself issued
+        /// by the root does not make the chain valid.
+        /// </summary>
         public static bool IsLeaf(this X509Certificate2 leaf, X509Certificate2 root, params X509Certificate2[] intermediates)
         {
-            var chain = new X509Chain(false);
-
-            chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
-            chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
-            chain.ChainPolicy.VerificationFlags = X509VerificationFlags.NoFlag;
-            
-            chain.ChainPolicy.CustomTrustStore.Clear();
-            chain.ChainPolicy.CustomTrustStore.Add(root);
-            chain.ChainPolicy.CustomTrustStore.AddRange(intermediates);
+            using var chain = CreateChain(root);
+            if (intermediates != null)
+            {
+                chain.ChainPolicy.ExtraStore.AddRange(intermediates);
+            }
 
             return chain.Build(leaf);
         }
 
+        /// <summary>
+        /// True when <paramref name="leaf"/> is directly issued by <paramref name="parent"/>: the signature is checked with
+        /// the parent's key, and both validity periods must cover the current time.
+        /// </summary>
         public static bool IsSignedBy(this X509Certificate2 leaf, X509Certificate2 parent)
         {
-            var chain = new X509Chain(false);
+            using var chain = CreateChain(parent);
+            // The parent is the trust anchor and may be an intermediate: the chain then stops before any self-signed root,
+            // which X509Chain reports as an unknown authority. Every other error (signature, validity) still fails the build.
+            chain.ChainPolicy.VerificationFlags = X509VerificationFlags.AllowUnknownCertificateAuthority;
 
+            return chain.Build(leaf)
+                && chain.ChainElements.Count == 2
+                && chain.ChainElements[0].Certificate.Thumbprint == leaf.Thumbprint
+                && chain.ChainElements[1].Certificate.Thumbprint == parent.Thumbprint;
+        }
+
+        private static X509Chain CreateChain(X509Certificate2 trustAnchor)
+        {
+            var chain = new X509Chain(false);
             chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
             chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
             chain.ChainPolicy.VerificationFlags = X509VerificationFlags.NoFlag;
-            
-            chain.ChainPolicy.CustomTrustStore.Clear();
-            chain.ChainPolicy.CustomTrustStore.Add(parent);
-
-            chain.Build(leaf);
-
-            return chain.ChainElements.Count == 2 
-                && chain.ChainElements[0].Certificate.Thumbprint == leaf.Thumbprint
-                && chain.ChainElements[1].Certificate.Thumbprint == parent.Thumbprint;
+            chain.ChainPolicy.CustomTrustStore.Add(trustAnchor);
+            return chain;
         }
 
         public static bool IsRoot(this X509Certificate2 cert) => cert.Extensions.Cast<object>()
