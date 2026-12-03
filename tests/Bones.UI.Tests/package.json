@@ -11,10 +11,12 @@
     "ajv": "^8.11.0",
     "axios": "^1.7.2",
     "vue": "^3.2.0",
-    "lodash": "^4.17.21"
+    "lodash": "^4.17.21",
+    "expect-type": "^1.4.0"
   },
   "scripts": {
-    "test": "jest"
+    "type-check": "tsc --noEmit -p .",
+    "test": "npm run type-check && jest"
   },
   "dependencies": {
     "axios-mock-adapter": "^1.22.0",

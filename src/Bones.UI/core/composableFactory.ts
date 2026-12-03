@@ -88,8 +88,14 @@ export class ComposableFactory {
     }
 
     /**
-     * Each call cancels the previous one (the AbortController is given to `method`), and only the last call updates
-     * the entity: to load two entities at the same time, use two instances of the composable.
+     * Shared by `get` and `customGet`. Each call creates an AbortController and aborts the one of the previous call;
+     * only the last call updates the entity (`current === controller`): to load two entities at the same time, use two
+     * instances of the composable.
+     *
+     * `method` is an adapter, not the service method: it receives the call's arguments and the controller, and decides
+     * what to do with the controller. `get` passes it to `service.get`, so the previous HTTP request is cancelled;
+     * `customGet` drops it, since a custom method takes no controller: the previous request runs to the end and its
+     * result is ignored.
      */
     private static createGet<TDetails, TArgs extends any[]>(service: INotifyService<TDetails>, method: (args: TArgs, controller: AbortController) => Promise<TDetails>, applyFactory?: () => (entity: Ref<TDetails>) => void) {
         return () => {
@@ -147,8 +153,14 @@ export class ComposableFactory {
     }
 
     /**
-     * Each call cancels the previous one (the AbortController is given to `method`), and only the last call updates
-     * the list: to load two lists at the same time, use two instances of the composable.
+     * Shared by `getMany` and `customGetMany`. Each call creates an AbortController and aborts the one of the previous
+     * call; only the last call updates the list (`current === controller`): to load two lists at the same time, use two
+     * instances of the composable.
+     *
+     * `method` is an adapter, not the service method: it receives the call's arguments and the controller, and decides
+     * what to do with the controller. `getMany` passes it to `service.getMany`, so the previous HTTP request is
+     * cancelled; `customGetMany` drops it, since a custom method takes no controller: the previous request runs to the
+     * end and its result is ignored.
      */
     private static createGetMany<TDetails extends TInfos, TInfos, TArgs extends any[]>(service: INotifyService<TDetails>, method: (args: TArgs, controller: AbortController) => Promise<TInfos[]>, applyFactory?: () => (entities: Ref<TInfos[]>) => void) {
         return () => {
