@@ -11,14 +11,15 @@ namespace Bones.Akka.Monitoring
     public class MonitoredReceiveActor : ReceiveActor
     {
         private ITraceFactory _traceFactory;
+        private AkkaMonitor _akkaMonitor;
         private ActorCounters _counters;
 
         public MonitoredReceiveActor(IServiceProvider sp)
         {
             _traceFactory = sp.GetRequiredService<ITraceFactory>();
 
-            var akkaMonitor = sp.GetRequiredService<AkkaMonitor>();
-            _counters = akkaMonitor.GetCounters(Context);
+            _akkaMonitor = sp.GetRequiredService<AkkaMonitor>();
+            _counters = _akkaMonitor.GetCounters(Context);
             _counters.IncrementCreatedActorsCounter();
         }
 
@@ -82,6 +83,7 @@ namespace Bones.Akka.Monitoring
         {
             _counters.UpdateMessageQueueCounter(0);
             _counters.IncrementStoppedActorsCounter();
+            _akkaMonitor.ReleaseCounters(Context, _counters);
             base.PostStop();
         }
     }
