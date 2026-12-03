@@ -66,10 +66,12 @@ export class ServiceFactory<TDetailsDTO, TDetails> {
 
 
     addGet(url: (id: string) => string)
-        : { get: (id: string) => Promise<TDetails> } {
+        : { get: (id: string, controller?: AbortController) => Promise<TDetails> } {
 
-        const get = async (id: string) => {
-            const response = await ServiceFactory.http.get(url(id));
+        const get = async (id: string, controller?: AbortController) => {
+            const response = await ServiceFactory.http.get(url(id), {
+                signal: controller?.signal
+            });
             const dto: TDetailsDTO = response.data;
 
             const result = new this.EntityDetails(dto);

@@ -117,3 +117,58 @@ describe('subscriptions', () => {
     expect(mock.history.get.length).toBe(0);
   });
 });
+
+describe('concurrent calls', () => {
+  const delayed = (ms: number, data: any) => () => new Promise<[number, any]>(resolve => setTimeout(() => resolve([200, data]), ms));
+
+  test('getMany: a call cancels the previous one, and the last call wins', async () => {
+    const { service, url } = makeService();
+    const signals: AbortSignal[] = [];
+    mock.onGet(new RegExp(`^${url}`)).reply(config => {
+      signals.push(config.signal as AbortSignal);
+      const slow = config.url!.endsWith("label=a");
+      return delayed(slow ? 50 : 5, [{ id: slow ? "a" : "b", label: "" }])();
+    });
+    const { getMany, entities, fetching } = ComposableFactory.getMany(service)();
+
+    const first = getMany({ label: "a" });
+    const second = getMany({ label: "b" });
+    await expect(first).resolves.toBe(entities);
+    await second;
+    await new Promise(resolve => setTimeout(resolve, 60));
+
+    expect(signals.map(signal => signal.aborted)).toEqual([true, false]);
+    expect(entities.value.map(e => e.id)).toEqual(["b"]);
+    expect(fetching.value).toBe(false);
+  });
+
+  test('get: a call cancels the previous one, and the last call wins', async () => {
+    const { service, one } = makeService();
+    const signals: AbortSignal[] = [];
+    mock.onGet(new RegExp(`^${one("")}`)).reply(config => {
+      signals.push(config.signal as AbortSignal);
+      const slow = config.url!.endsWith("/1");
+      return delayed(slow ? 50 : 5, { id: slow ? "1" : "2", label: "" })();
+    });
+    const { get, entity, getting } = ComposableFactory.get(service)();
+
+    const first = get("1");
+    const second = get("2");
+    await expect(first).resolves.toBe(entity);
+    await second;
+    await new Promise(resolve => setTimeout(resolve, 60));
+
+    expect(signals.map(signal => signal.aborted)).toEqual([true, false]);
+    expect(entity.value?.id).toBe("2");
+    expect(getting.value).toBe(false);
+  });
+
+  test('custom: the last call wins', async () => {
+    const wait = (ms: number, value: string) => new Promise<string>(resolve => setTimeout(() => resolve(value), ms));
+    const { fetch, entity } = ComposableFactory.custom((ms: number, value: string) => wait(ms, value))();
+
+    await Promise.all([fetch(50, "first"), fetch(5, "second")]);
+
+    expect(entity.value).toBe("second");
+  });
+});
