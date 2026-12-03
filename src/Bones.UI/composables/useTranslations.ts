@@ -15,7 +15,7 @@ export function useTranslations() {
         let translation = _translations.value.find(t => t.code === code)?.value ?? defaultValue;
         if (translation && parameters.length) {
             for (let i = 0; i < parameters.length; i++) {
-                translation = translation.replace(`{${i}}`, parameters[i].toString());
+                translation = translation.split(`{${i}}`).join(parameters[i].toString());
             }
         }
         return translation;
