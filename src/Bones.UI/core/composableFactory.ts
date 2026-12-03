@@ -114,10 +114,6 @@ export class ComposableFactory {
         }
     }
 
-    /**
-     * Warning : read the code before using this method, the first argument in the method is used to create a filter
-     * The last argument passed to the getMany composable can be a custom filter function that will override the default filter
-     * */
     public static customGetMany<TDetails extends TInfos, TInfos, TArgs extends any[]>(service: INotifyService<TDetails>, method: (...args: TArgs) => Promise<TInfos[]>, applyFactory?: () => (entities: Ref<TInfos[]>) => void) {
         return () => {
             const apply = applyFactory ? applyFactory() : () => { };
@@ -131,39 +127,23 @@ export class ComposableFactory {
             const _pending = ref(0);
             const fetching = computed(() => _pending.value > 0);
             const _entities = ref<TInfos[]>([]) as Ref<TInfos[]>;
-            let _filter: Ref<(el: TInfos) => boolean> = ref(() => true);
 
-            // const entities = computed(() => {
-            //     return _entities.value.filter(e => _filter.value(e))
-            // });
-
-            const getMany = async (...args: [...TArgs, ((el: TInfos) => boolean)?]) => {
+            const getMany = async (...args: TArgs) => {
                 _pending.value++;
 
-                let customFilter: ((el: TInfos) => boolean) | undefined = undefined
-
-                if (args.length > 1 && typeof args[args.length - 1] === 'function') {
-                    customFilter = args.pop();
-                }
-
-                let actualArgs = args as unknown as TArgs;
-
                 try {
-                    _entities.value = await method(...actualArgs);
+                    _entities.value = await method(...args);
                     if (apply) apply(_entities)
                 }
                 finally {
                     _pending.value--;
                 }
 
-                const filterMethod = customFilter || (actualArgs.length > 0 ? FilterFactory.create(actualArgs[0]) : () => true);
-                _filter.value = filterMethod
-
                 subscribersIds.push(service.subscribe("all", onCollectionChanged(_entities)));
                 subscribersIds.push(service.subscribe("reset", async () => {
                     _pending.value++;
                     try {
-                        _entities.value = await method(...actualArgs);
+                        _entities.value = await method(...args);
                         if (apply) apply(_entities)
                     }
                     finally {
