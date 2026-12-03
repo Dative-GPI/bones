@@ -45,15 +45,7 @@ export const useLogout = ComposableFactory.custom(AccountLoginFactory.logout, ()
     }
 });
 
-export const useTestUser = ComposableFactory.get(testUserServiceFactory, () => {
-    const { sync } = useTestUsersSync();
-    return (entity) => {
-        // sync(entity.childs);
-    }
-});
-
-// AccountLoginFactory.complexCurrent("p1", 1);
-// AccountLoginFactory.current();
+export const useTestUser = ComposableFactory.get(testUserServiceFactory);
 
 export const useCurrentUser = ComposableFactory.customGet(AccountLoginFactory, AccountLoginFactory.current);
 export const useComplexCurrentUser = ComposableFactory.customGet(AccountLoginFactory, AccountLoginFactory.complexCurrent);
@@ -63,17 +55,3 @@ export const useTestUsers = ComposableFactory.getMany(testUserServiceFactory);
 export const useCreateTestUser = ComposableFactory.create(testUserServiceFactory);
 export const useUpdateTestUser = ComposableFactory.update(testUserServiceFactory);
 export const useRemoveTestUser = ComposableFactory.remove(testUserServiceFactory);
-
-
-const testGet = new ServiceFactory<TestUserDetailsDTO, TestUserDetails>("test", TestUserDetails)
-    .create(f => f.build(
-        f.addGetMany<TestUserInfosDTO, TestUserInfos, TestUserFilter>(TEST_USERS_URL, TestUserInfos),
-        f.addNotify()
-    ));
-
-const { entity, get, getting } = useTestUser();
-const { entities, fetching, getMany } = useTestUsers();
-const { created, create, creating } = useCreateTestUser();
-const { updated, update, updating } = useUpdateTestUser();
-const { remove, removing } = useRemoveTestUser();
-const { sync } = useTestUsersSync();
