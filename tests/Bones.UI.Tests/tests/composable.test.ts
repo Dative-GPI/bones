@@ -79,5 +79,3 @@ test('testComposableComplexeRemove', async () => {
   await remove("1");
   expect(users.value.length).toBe(1);
 });
-
-//try to getmany with filter then create and see if only filtered are added
