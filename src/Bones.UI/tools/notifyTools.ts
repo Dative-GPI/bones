@@ -1,5 +1,5 @@
-import { Ref } from "vue";
-import { AllCallback, NotifyEvent } from "../abstractions/inotifyService";
+import type { Ref } from "vue";
+import type { AllCallback, NotifyEvent } from "../abstractions/inotifyService";
 
 export function onCollectionChanged<TInfos, TDetails extends TInfos>(
     entities: Ref<TInfos[]>,

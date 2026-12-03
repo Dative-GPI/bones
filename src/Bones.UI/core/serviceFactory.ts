@@ -1,8 +1,8 @@
-import axios, { AxiosInstance, AxiosResponse } from "axios";
+import axios, { type AxiosInstance, type AxiosResponse } from "axios";
 
 import { buildURL } from "../tools";
 import { NotifyService } from "./notifyService";
-import { INotifyService } from "../abstractions";
+import type { INotifyService } from "../abstractions";
 
 export class ServiceFactory<TDetailsDTO, TDetails> {
     static http: AxiosInstance = axios;
