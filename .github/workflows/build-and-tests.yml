@@ -7,17 +7,17 @@ jobs:
   dotnet-tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
       
       - name: Build and Run dotnet tests
-        run: docker compose up --build tests
+        run: docker compose up --build --exit-code-from tests tests
   ui-tests:
     runs-on: ubuntu-latest
     strategy:
       matrix:
         tests: [bones-ui-tests]
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
       
       - name: Build and Run tests ui
         run: docker compose run --build tests-ui ${{ matrix.tests }}
