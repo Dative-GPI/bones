@@ -5,12 +5,12 @@ import type { INotifyService } from "../abstractions";
 import { onCollectionChanged, onEntityChanged } from "../tools";
 
 export class ComposableFactory {
-    public static get<TDetails>(service: { get(id: string): Promise<TDetails> } & INotifyService<TDetails>, applyFactory?: () => (entity: Ref<TDetails>) => void) {
-        return ComposableFactory.customGet(service, service.get, applyFactory);
+    public static get<TDetails>(service: { get(id: string, controller?: AbortController): Promise<TDetails> } & INotifyService<TDetails>, applyFactory?: () => (entity: Ref<TDetails>) => void) {
+        return ComposableFactory.createGet<TDetails, [id: string]>(service, (args, controller) => service.get(args[0], controller), applyFactory);
     }
 
-    public static getMany<TDetails extends TInfos, TInfos, TFilter>(service: { getMany(filter?: TFilter): Promise<TInfos[]> } & INotifyService<TDetails>, applyFactory?: () => (entities: Ref<TInfos[]>) => void) {
-        return ComposableFactory.customGetMany(service, service.getMany, applyFactory);
+    public static getMany<TDetails extends TInfos, TInfos, TFilter>(service: { getMany(filter?: TFilter, controller?: AbortController): Promise<TInfos[]> } & INotifyService<TDetails>, applyFactory?: () => (entities: Ref<TInfos[]>) => void) {
+        return ComposableFactory.createGetMany<TDetails, TInfos, [filter?: TFilter]>(service, (args, controller) => service.getMany(args[0], controller), applyFactory);
     }
 
     public static create<TCreateDTO, TDetails>(service: { create(payload: TCreateDTO): Promise<TDetails> } & INotifyService<TDetails>, applyFactory?: () => (entity: Ref<TDetails>) => void) {
@@ -32,12 +32,18 @@ export class ComposableFactory {
             const _pending = ref(0);
             const fetching = computed(() => _pending.value > 0);
             const entity = ref<TDetails | null>(null) as Ref<TDetails | null>;
+            let lastCall = 0;
 
             const fetch = async (...args: TArgs) => {
+                const call = ++lastCall;
                 _pending.value++;
                 try {
-                    entity.value = await method(...args);
-                    if (apply) apply(entity as Ref<TDetails>);
+                    const result = await method(...args);
+                    // A later call has been made meanwhile: its result wins
+                    if (call === lastCall) {
+                        entity.value = result;
+                        if (apply) apply(entity as Ref<TDetails>);
+                    }
                 }
                 finally {
                     _pending.value--;
@@ -78,6 +84,14 @@ export class ComposableFactory {
 
 
     public static customGet<TDetails, TArgs extends any[]>(service: INotifyService<TDetails>, method: (...args: TArgs) => Promise<TDetails>, applyFactory?: () => (entity: Ref<TDetails>) => void) {
+        return ComposableFactory.createGet<TDetails, TArgs>(service, args => method(...args), applyFactory);
+    }
+
+    /**
+     * Each call cancels the previous one (the AbortController is given to `method`), and only the last call updates
+     * the entity: to load two entities at the same time, use two instances of the composable.
+     */
+    private static createGet<TDetails, TArgs extends any[]>(service: INotifyService<TDetails>, method: (args: TArgs, controller: AbortController) => Promise<TDetails>, applyFactory?: () => (entity: Ref<TDetails>) => void) {
         return () => {
             const apply = applyFactory ? applyFactory() : () => { };
             let subscribersIds: number[] = [];
@@ -90,18 +104,32 @@ export class ComposableFactory {
             const _pending = ref(0);
             const getting = computed(() => _pending.value > 0);
             const entity = ref<TDetails | null>(null) as Ref<TDetails | null>;
+            let controller: AbortController | null = null;
+
+            subscribersIds.push(service.subscribe("all", onEntityChanged(entity, apply)));
 
             const get = async (...args: TArgs) => {
+                controller?.abort();
+                const current = new AbortController();
+                controller = current;
+
                 _pending.value++;
                 try {
-                    entity.value = await method(...args);
-                    if (apply) apply(entity as Ref<TDetails>);
+                    const result = await method(args, current);
+                    if (current === controller) {
+                        entity.value = result;
+                        if (apply) apply(entity as Ref<TDetails>);
+                    }
+                }
+                catch (error) {
+                    // Cancelled by a later call, which updates the entity
+                    if (!current.signal.aborted) {
+                        throw error;
+                    }
                 }
                 finally {
                     _pending.value--;
                 }
-
-                subscribersIds.push(service.subscribe("all", onEntityChanged(entity, apply)));
 
                 return entity;
             }
@@ -114,11 +142,15 @@ export class ComposableFactory {
         }
     }
 
-    /**
-     * Warning : read the code before using this method, the first argument in the method is used to create a filter
-     * The last argument passed to the getMany composable can be a custom filter function that will override the default filter
-     * */
     public static customGetMany<TDetails extends TInfos, TInfos, TArgs extends any[]>(service: INotifyService<TDetails>, method: (...args: TArgs) => Promise<TInfos[]>, applyFactory?: () => (entities: Ref<TInfos[]>) => void) {
+        return ComposableFactory.createGetMany<TDetails, TInfos, TArgs>(service, args => method(...args), applyFactory);
+    }
+
+    /**
+     * Each call cancels the previous one (the AbortController is given to `method`), and only the last call updates
+     * the list: to load two lists at the same time, use two instances of the composable.
+     */
+    private static createGetMany<TDetails extends TInfos, TInfos, TArgs extends any[]>(service: INotifyService<TDetails>, method: (args: TArgs, controller: AbortController) => Promise<TInfos[]>, applyFactory?: () => (entities: Ref<TInfos[]>) => void) {
         return () => {
             const apply = applyFactory ? applyFactory() : () => { };
             let subscribersIds: number[] = [];
@@ -131,45 +163,48 @@ export class ComposableFactory {
             const _pending = ref(0);
             const fetching = computed(() => _pending.value > 0);
             const _entities = ref<TInfos[]>([]) as Ref<TInfos[]>;
-            let _filter: Ref<(el: TInfos) => boolean> = ref(() => true);
+            let lastArgs: TArgs | null = null;
+            let controller: AbortController | null = null;
 
-            // const entities = computed(() => {
-            //     return _entities.value.filter(e => _filter.value(e))
-            // });
+            const fetch = async (args: TArgs) => {
+                controller?.abort();
+                const current = new AbortController();
+                controller = current;
 
-            const getMany = async (...args: [...TArgs, ((el: TInfos) => boolean)?]) => {
                 _pending.value++;
-
-                let customFilter: ((el: TInfos) => boolean) | undefined = undefined
-
-                if (args.length > 1 && typeof args[args.length - 1] === 'function') {
-                    customFilter = args.pop();
-                }
-
-                let actualArgs = args as unknown as TArgs;
-
                 try {
-                    _entities.value = await method(...actualArgs);
-                    if (apply) apply(_entities)
+                    const entities = await method(args, current);
+                    if (current === controller) {
+                        _entities.value = entities;
+                        if (apply) apply(_entities)
+                    }
+                }
+                catch (error) {
+                    // Cancelled by a later call, which updates the list
+                    if (!current.signal.aborted) {
+                        throw error;
+                    }
                 }
                 finally {
                     _pending.value--;
                 }
+            }
 
-                const filterMethod = customFilter || (actualArgs.length > 0 ? FilterFactory.create(actualArgs[0]) : () => true);
-                _filter.value = filterMethod
+            let subscribed = false;
 
-                subscribersIds.push(service.subscribe("all", onCollectionChanged(_entities)));
-                subscribersIds.push(service.subscribe("reset", async () => {
-                    _pending.value++;
-                    try {
-                        _entities.value = await method(...actualArgs);
-                        if (apply) apply(_entities)
-                    }
-                    finally {
-                        _pending.value--;
-                    }
-                }));
+            const getMany = async (...args: TArgs) => {
+                lastArgs = args;
+
+                await fetch(args);
+
+                // Subscribe once per instance, after the first successful fetch: a reset reloads the list with the last arguments
+                if (!subscribed) {
+                    subscribed = true;
+                    subscribersIds.push(service.subscribe("all", onCollectionChanged(_entities)));
+                    subscribersIds.push(service.subscribe("reset", () => {
+                        fetch(lastArgs!).catch(error => console.error(error));
+                    }));
+                }
 
                 return _entities;
             }
@@ -195,6 +230,8 @@ export class ComposableFactory {
             const creating = ref(false);
             const created = ref<TDetails | null>(null) as Ref<TDetails | null>;
 
+            subscribersIds.push(service.subscribe("all", onEntityChanged(created)));
+
             const create = async (...args: TArgs) => {
                 creating.value = true;
                 try {
@@ -204,8 +241,6 @@ export class ComposableFactory {
                 finally {
                     creating.value = false;
                 }
-
-                subscribersIds.push(service.subscribe("all", onEntityChanged(created)));
 
                 return created as Ref<TDetails>;
             }
@@ -231,6 +266,8 @@ export class ComposableFactory {
             const updating = ref(false);
             const updated = ref<TDetails | null>(null) as Ref<TDetails | null>;
 
+            subscribersIds.push(service.subscribe("all", onEntityChanged(updated)));
+
             const update = async (...args: TArgs) => {
                 updating.value = true;
                 try {
@@ -241,9 +278,7 @@ export class ComposableFactory {
                     updating.value = false;
                 }
 
-                subscribersIds.push(service.subscribe("all", onEntityChanged(updated)));
-
-                return updated.value as Ref<TDetails>;
+                return updated as Ref<TDetails>;
             }
 
             return {

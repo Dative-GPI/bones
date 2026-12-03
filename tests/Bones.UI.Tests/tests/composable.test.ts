@@ -2,12 +2,9 @@
  * @jest-environment jsdom
  */
 
-import *  as all from '@dative-gpi/bones-ui';
 import { ServiceFactory } from '@dative-gpi/bones-ui';
 import { useTestUser, useTestUsers, TEST_USERS_URL, TEST_USER_URL, useCreateTestUser, useUpdateTestUser, useRemoveTestUser } from '../services/testUserService';
 import MockAdapter from 'axios-mock-adapter';
-
-import { buildURL } from '@dative-gpi/bones-ui/tools/buildURL';
 
 const mock = new MockAdapter(ServiceFactory.http);
 
@@ -46,7 +43,6 @@ test('testComposableRemove', async () => {
   expect(removing.value).toBeFalsy();
 });
 
-
 //create and look at the list
 test('testComposableComplexeCreate', async () => {
   mock.onGet(TEST_USERS_URL).reply(200, [{ id: "1", label: "test1" },{ id: "2", label: "test2" }]);
@@ -83,20 +79,3 @@ test('testComposableComplexeRemove', async () => {
   await remove("1");
   expect(users.value.length).toBe(1);
 });
-
-//try to getmany with filter then create and see if only filtered are added
-// test('testComposableComplexeFilter', async () => {
-//   mock.onGet(buildURL(TEST_USERS_URL, {label: "test3"})).reply(200, [{ id: "1", label: "test1" },{ id: "2", label: "test2" }]);
-//   const { getMany, entities: users } = useTestUsers();
-//   await getMany({ label: "test3"});
-//   expect(users.value?.length).toBe(0);
-//   const { create, created } = useCreateTestUser();
-//   mock.onPost(TEST_USERS_URL).reply(200,  { id: "3", label: "filtered" });
-//   await create({ label: "filtered" });
-//   expect(created).toBeTruthy();
-//   expect(users.value?.length).toBe(0);
-//   mock.onPost(TEST_USERS_URL).reply(200,  { id: "4", label: "test3" });
-//   await create({ label: "test3" });
-//   expect(created).toBeTruthy();
-//   expect(users.value?.length).toBe(1);  
-// });
