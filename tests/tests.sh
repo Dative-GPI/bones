@@ -25,11 +25,14 @@ fi
 
 
 PROJECTS=$(find $testfolder -name "*.csproj")
+status=0
 
 for proj in $PROJECTS
 do
     echo "================================================================================ $proj"
     echo ""
-    dotnet test $options -v $verbosity $proj -p:CheckEolTargetFramework=false
+    dotnet test $options -v $verbosity $proj -p:CheckEolTargetFramework=false || status=1
     echo ""
 done
+
+exit $status
