@@ -37,9 +37,20 @@ namespace Bones.Akka.Monitoring
                     _counters.IncrementMessagesCounter(messageTag);
                     _counters.UpdateMessageQueueCounter((Context as ActorCell).NumberOfMessages);
                     var timer = Stopwatch.StartNew();
-                    await handler(param);
-                    timer.Stop();
-                    _counters.RecordMessageLatency(timer.ElapsedMilliseconds, messageTag);
+                    try
+                    {
+                        await handler(param);
+                    }
+                    catch (Exception ex)
+                    {
+                        activity.SetError(ex);
+                        throw;
+                    }
+                    finally
+                    {
+                        timer.Stop();
+                        _counters.RecordMessageLatency(timer.ElapsedMilliseconds, messageTag);
+                    }
                 }
             };
         }
@@ -59,9 +70,20 @@ namespace Bones.Akka.Monitoring
                     _counters.IncrementMessagesCounter(messageTag);
                     _counters.UpdateMessageQueueCounter((Context as ActorCell).NumberOfMessages);
                     var timer = Stopwatch.StartNew();
-                    handler(param);
-                    timer.Stop();
-                    _counters.RecordMessageLatency(timer.ElapsedMilliseconds, messageTag);
+                    try
+                    {
+                        handler(param);
+                    }
+                    catch (Exception ex)
+                    {
+                        activity.SetError(ex);
+                        throw;
+                    }
+                    finally
+                    {
+                        timer.Stop();
+                        _counters.RecordMessageLatency(timer.ElapsedMilliseconds, messageTag);
+                    }
                 }
             };
         }
