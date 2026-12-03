@@ -1,6 +1,6 @@
 import _ from "lodash";
 
-import { AddOrUpdateEvent, AllCallback, AllEvent, DeleteEvent, INotifyService, NotifyEvent, ResetEvent } from "../abstractions";
+import type { AddOrUpdateEvent, AllCallback, AllEvent, DeleteEvent, INotifyService, NotifyEvent, ResetEvent } from "../abstractions";
 
 import { EventQueue } from "./eventQueue";
 

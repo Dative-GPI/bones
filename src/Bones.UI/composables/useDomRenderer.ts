@@ -1,4 +1,4 @@
-import { h, render, getCurrentInstance, onBeforeUnmount, toValue, type MaybeRefOrGetter, watch, DefineComponent } from "vue";
+import { h, render, getCurrentInstance, onBeforeUnmount, toValue, type MaybeRefOrGetter, watch, type DefineComponent } from "vue";
 
 export interface RenderHandle {
   unsubscribe: () => void;

@@ -1,5 +1,5 @@
 import _ from "lodash";
-import Ajv, { JSONSchemaType, ValidateFunction } from "ajv";
+import Ajv, { type JSONSchemaType, type ValidateFunction } from "ajv";
 
 import { uuidv4 } from "../tools";
 

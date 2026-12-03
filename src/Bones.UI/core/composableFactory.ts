@@ -1,7 +1,7 @@
-import { Ref, onUnmounted, ref, computed } from "vue";
+import { type Ref, onUnmounted, ref, computed } from "vue";
 
 import { FilterFactory } from "./filterFactory";
-import { INotifyService } from "../abstractions";
+import type { INotifyService } from "../abstractions";
 import { onCollectionChanged, onEntityChanged } from "../tools";
 
 export class ComposableFactory {
