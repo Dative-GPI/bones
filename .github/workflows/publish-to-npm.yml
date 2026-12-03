@@ -13,11 +13,11 @@ jobs:
 
     steps:
       # Checking out repository
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       # Setting .npmrc file up to publish to npm
       - name: Setting things up 🔧
-        uses: actions/setup-node@v2
+        uses: actions/setup-node@v4
         with:
           node-version: "24.x"
           registry-url: "https://registry.npmjs.org"
@@ -25,8 +25,12 @@ jobs:
           scope: "@dative-gpi"
 
 
+      # Installing lerna at the version pinned in package.json (runners no longer ship it)
+      - name: Installing dependencies 📦
+        run: npm ci
+
       # Publishing with tag name as version
       - name: Publishing to npm 🚀
         run: |
-          lerna publish ${{ github.ref_name }} --exact --no-git-tag-version --yes --no-private --force-publish
+          npx lerna publish ${{ github.ref_name }} --exact --no-git-tag-version --yes --no-private --force-publish
 
