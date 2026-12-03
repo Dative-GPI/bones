@@ -172,3 +172,17 @@ describe('concurrent calls', () => {
     expect(entity.value).toBe("second");
   });
 });
+
+describe('return values', () => {
+  test('create and update return their ref, as declared', async () => {
+    const { service, url, one } = makeService();
+    mock.onPost(url).reply(200, { id: "1", label: "created" });
+    mock.onPost(one("1")).reply(200, { id: "1", label: "updated" });
+    const { create, created } = ComposableFactory.create(service)();
+    const { update, updated } = ComposableFactory.update(service)();
+
+    expect(await create({})).toBe(created);
+    expect(await update("1", {})).toBe(updated);
+    expect(updated.value?.label).toBe("updated");
+  });
+});

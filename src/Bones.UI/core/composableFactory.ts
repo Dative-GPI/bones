@@ -278,7 +278,7 @@ export class ComposableFactory {
                     updating.value = false;
                 }
 
-                return updated.value as Ref<TDetails>;
+                return updated as Ref<TDetails>;
             }
 
             return {
