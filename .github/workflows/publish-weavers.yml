@@ -3,8 +3,13 @@ name: Push local Packages to Nuget.org
 on:
   workflow_call:
     secrets:
-      NUGET_API_KEY:
+      NUGET_USER:
         required: true
+
+
+permissions:
+    id-token: write  # Required for OIDC
+    contents: read
 
 jobs:
   publish:
@@ -26,8 +31,15 @@ jobs:
           cd ../${{matrix.folder}}
           dotnet build
 
+      # Exchanging the GitHub OIDC token for a short-lived NuGet API key (valid 1 hour)
+      - name: NuGet login 🔑
+        uses: NuGet/login@v1
+        id: login
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
       # Publishing with tag name as version
       - name: Publishing to NuGet 🚀
         run: |
           cd src/${{ matrix.folder}}/nugets
-          dotnet nuget push ${{matrix.folder}}.Fody.${{ github.ref_name}}.nupkg -k ${{ secrets.NUGET_API_KEY}} -s https://api.nuget.org/v3/index.json
+          dotnet nuget push ${{matrix.folder}}.Fody.${{ github.ref_name}}.nupkg -k ${{ steps.login.outputs.NUGET_API_KEY }} -s https://api.nuget.org/v3/index.json
