@@ -123,7 +123,6 @@ namespace Bones.Flow.Core
                     {
                         _logger.LogError(ex, "An error occured when committing the unit of work");
                         trace.SetError(ex);
-                        trace.Dispose();
                         throw;
                     }
                 }
@@ -144,12 +143,13 @@ namespace Bones.Flow.Core
                 }
                 catch (System.Exception ex)
                 {
-                    if (ex.Data.Contains(LOGGED))
+                    _pipelineTrace.SetError(ex);
+                    // A middleware has already logged it, with the request: log only what happened outside of them
+                    if (!ex.Data.Contains(LOGGED))
                     {
+                        _logger.LogError(ex, "An error occured executing Pipeline<{TRequest}>", typeof(TRequest).Name);
                         ex.Data[LOGGED] = true;
                     }
-                    _pipelineTrace.Dispose();
-                    _logger.LogError(ex, "An error occured executing Pipeline<{TRequest}>", typeof(TRequest).Name);
                     await ExecuteFailureHandlers(request, ex, cancellationToken);
                     throw;
                 }
@@ -359,7 +359,7 @@ namespace Bones.Flow.Core
             }
             catch (System.Exception ex)
             {
-                _logger.LogError(ex, "An error occured when executing failure handler {handler}", handler.GetType().Name);
+                _logger.LogError(ex, "An error occured when executing success handler {handler}", handler.GetType().Name);
                 throw;
             }
         }
@@ -375,7 +375,7 @@ namespace Bones.Flow.Core
             }
             catch (System.Exception ex)
             {
-                _logger.LogError(ex, "An error occured when executing failure handler {handler}", handler.GetType().Name);
+                _logger.LogError(ex, "An error occured when executing success handler {handler}", handler.GetType().Name);
             }
         }
 
