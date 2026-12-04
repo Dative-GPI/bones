@@ -33,16 +33,28 @@ namespace Bones.Monitoring.Core
             var trace = factory.Create(_source, _before);
             trace.SetTag(MIDDLEWARE_TAG_NAME, _before);
 
-            await HandleAsync(context, async (ctx) => 
-                {
-                    trace.Dispose();
-                    await _next(ctx);
-                    trace = factory.Create(_source,  _after);
-                    trace.SetTag(MIDDLEWARE_TAG_NAME, _after);
-                }
-            );  
-
-            trace.Dispose();
+            try
+            {
+                await HandleAsync(context, async (ctx) =>
+                    {
+                        trace.Dispose();
+                        await _next(ctx);
+                        trace = factory.Create(_source, _after);
+                        trace.SetTag(MIDDLEWARE_TAG_NAME, _after);
+                    }
+                );
+            }
+            catch (Exception ex)
+            {
+                // The middleware's current trace: "before" if it failed before calling next, "after" if it failed after.
+                // An exception thrown by next itself finds the "before" trace already closed, and changes nothing.
+                trace.SetError(ex);
+                throw;
+            }
+            finally
+            {
+                trace.Dispose();
+            }
         }
 
         protected abstract Task HandleAsync(HttpContext context, RequestDelegate next);
