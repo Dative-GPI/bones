@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.Contracts;
 using System.Diagnostics.Metrics;
 using System.Linq;
 using System.Threading;
@@ -59,14 +58,19 @@ namespace Bones.Flow.Core
             List<IFailureHandler<TRequest>> failureHandlers,
             IUnitOfWork uow = null)
         {
-            Contract.Assert(middlewareTypes.Any(), "Empty pipeline");
-            Contract.Assert(requestMiddlewares != null);
-            Contract.Assert(requestResultMiddlewares != null);
+            ArgumentNullException.ThrowIfNull(middlewareTypes);
+            ArgumentNullException.ThrowIfNull(requestMiddlewares);
+            ArgumentNullException.ThrowIfNull(requestResultMiddlewares);
 
-            Contract.Assert(requestSuccessHandler != null);
-            Contract.Assert(requestResultSuccessHandler != null);
+            ArgumentNullException.ThrowIfNull(requestSuccessHandler);
+            ArgumentNullException.ThrowIfNull(requestResultSuccessHandler);
 
-            Contract.Assert(failureHandlers != null);
+            ArgumentNullException.ThrowIfNull(failureHandlers);
+
+            if (middlewareTypes.Count == 0)
+            {
+                throw new InvalidOperationException($"Pipeline<{typeof(TRequest).Name}, {typeof(TResult).Name}> is empty: add at least one middleware before building it");
+            }
 
             _middlewareTypes = middlewareTypes;
             _requestMiddlewares = requestMiddlewares;
@@ -83,7 +87,7 @@ namespace Bones.Flow.Core
 
         async Task<TResult> ICommandHandler<TRequest, TResult>.HandleAsync(TRequest request, CancellationToken cancellationToken, bool commit)
         {
-            Contract.Assert(_configured, "Pipeline not configured");
+            EnsureConfigured();
 
             var result = await ExecutePipeline(request, cancellationToken, commit: commit);
 
@@ -92,7 +96,7 @@ namespace Bones.Flow.Core
 
         async Task<TResult> IQueryHandler<TRequest, TResult>.HandleAsync(TRequest request, CancellationToken cancellationToken)
         {
-            Contract.Assert(_configured, "Pipeline not configured");
+            EnsureConfigured();
 
             var result = await ExecutePipeline(request, cancellationToken);
 
@@ -101,11 +105,19 @@ namespace Bones.Flow.Core
 
         async Task<TResult> IMiddleware<TRequest, TResult>.HandleAsync(TRequest request, Func<Task<TResult>> next, CancellationToken cancellationToken)
         {
-            Contract.Assert(_configured, "Pipeline not configured");
+            EnsureConfigured();
 
             var result = await ExecutePipeline(request, cancellationToken, next);
 
             return result;
+        }
+
+        private void EnsureConfigured()
+        {
+            if (!_configured)
+            {
+                throw new InvalidOperationException($"Pipeline<{typeof(TRequest).Name}, {typeof(TResult).Name}> is not configured: build it with IPipelineFactory<{typeof(TRequest).Name}, {typeof(TResult).Name}>");
+            }
         }
 
 

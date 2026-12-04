@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Diagnostics.Contracts;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Text.Json;
@@ -52,13 +51,18 @@ namespace Bones.Flow.Core
             IEnumerable<IFailureHandler<TRequest>> failureHandlers,
             IUnitOfWork unitOfWork = null)
         {
-            Contract.Assert(middlewares.Any(), "Empty pipeline");
-            Contract.Assert(successHandlers != null);
-            Contract.Assert(failureHandlers != null);
+            ArgumentNullException.ThrowIfNull(middlewares);
+            ArgumentNullException.ThrowIfNull(successHandlers);
+            ArgumentNullException.ThrowIfNull(failureHandlers);
 
             _successHandlers = successHandlers.ToList();
             _failureHandlers = failureHandlers.ToList();
             _middlewares = middlewares.ToList();
+
+            if (_middlewares.Count == 0)
+            {
+                throw new InvalidOperationException($"Pipeline<{typeof(TRequest).Name}> is empty: add at least one middleware before building it");
+            }
             _unitOfWork = unitOfWork;
 
             _configured = true;
@@ -66,16 +70,24 @@ namespace Bones.Flow.Core
 
         async Task ICommandHandler<TRequest>.HandleAsync(TRequest request, CancellationToken cancellationToken, bool commit)
         {
-            Contract.Assert(_configured, "Pipeline not configured");
+            EnsureConfigured();
 
             await ExecutePipeline(request, cancellationToken, commit: commit);
         }
 
         async Task IMiddleware<TRequest>.HandleAsync(TRequest request, Func<Task> next, CancellationToken cancellationToken)
         {
-            Contract.Assert(_configured, "Pipeline not configured");
+            EnsureConfigured();
 
             await ExecutePipeline(request, cancellationToken, next);
+        }
+
+        private void EnsureConfigured()
+        {
+            if (!_configured)
+            {
+                throw new InvalidOperationException($"Pipeline<{typeof(TRequest).Name}> is not configured: build it with IPipelineFactory<{typeof(TRequest).Name}>");
+            }
         }
 
 
