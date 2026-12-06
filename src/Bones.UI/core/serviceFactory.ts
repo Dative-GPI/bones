@@ -36,9 +36,10 @@ export class ServiceFactory<TDetailsDTO, TDetails> {
     }
 
     addGetMany<TInfosDTO, TInfos, TFilter>(url: string | (() => string), entity: new (dto: TInfosDTO) => TInfos)
-        : { getMany: (filter?: TFilter, controller?: AbortController) => Promise<TInfos[]> } {
+        : { getMany: (filter?: TFilter | null, controller?: AbortController) => Promise<TInfos[]> } {
 
-        const getMany = async (filter?: TFilter, controller?: AbortController) => {
+        // null, like undefined, is no filter: the URL without parameters, and a GET even with getAsPost.
+        const getMany = async (filter?: TFilter | null, controller?: AbortController) => {
             const realUrl = typeof url === "string" ? url : url();
 
             let response;

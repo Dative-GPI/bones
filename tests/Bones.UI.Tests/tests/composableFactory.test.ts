@@ -186,3 +186,32 @@ describe('return values', () => {
     expect(updated.value?.label).toBe("updated");
   });
 });
+
+describe('getMany filter', () => {
+  // null is how an application says "no value": no filter, as with undefined
+  test('null is no filter: the URL without parameters', async () => {
+    const { service, url } = makeService();
+    mock.onGet(url).reply(200, [{ id: "1", label: "x" }]);
+    const { getMany, entities } = ComposableFactory.getMany(service)();
+
+    await getMany(null);
+
+    expect(mock.history.get.map(request => [request.url, request.params])).toEqual([[url, undefined]]);
+    expect(entities.value.map(entity => entity.id)).toEqual(["1"]);
+  });
+
+  test('null is no filter with getAsPost: a GET, not a POST without body', async () => {
+    const { service, url } = makeService();
+    mock.onGet(url).reply(200, []);
+    ServiceFactory.getAsPost = true;
+    try {
+      await ComposableFactory.getMany(service)().getMany(null);
+    }
+    finally {
+      ServiceFactory.getAsPost = false;
+    }
+
+    expect(mock.history.post).toEqual([]);
+    expect(mock.history.get.map(request => request.url)).toEqual([url]);
+  });
+});

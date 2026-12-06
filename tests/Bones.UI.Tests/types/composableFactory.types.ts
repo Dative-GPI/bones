@@ -30,9 +30,9 @@ expectTypeOf<UseTestUser["get"]>().toEqualTypeOf<(id: string) => Promise<Ref<Tes
 expectTypeOf<UseTestUser["entity"]>().toEqualTypeOf<Ref<TestUserDetails | null>>();
 expectTypeOf<UseTestUser["getting"]>().toEqualTypeOf<ComputedRef<boolean>>();
 
-// getMany: the filter only, the back filters the list
+// getMany: the filter only, the back filters the list; null, as undefined, is no filter
 type UseTestUsers = ReturnType<typeof useTestUsers>;
-expectTypeOf<UseTestUsers["getMany"]>().toEqualTypeOf<(filter?: TestUserFilter) => Promise<Ref<TestUserInfos[]>>>();
+expectTypeOf<UseTestUsers["getMany"]>().toEqualTypeOf<(filter?: TestUserFilter | null) => Promise<Ref<TestUserInfos[]>>>();
 expectTypeOf<UseTestUsers["entities"]>().toEqualTypeOf<Ref<TestUserInfos[]>>();
 expectTypeOf<UseTestUsers["fetching"]>().toEqualTypeOf<ComputedRef<boolean>>();
 
@@ -79,6 +79,7 @@ expectTypeOf<UseLogout["fetch"]>().toEqualTypeOf<() => Promise<Ref<TestUserDetai
 // sync / trackRef
 type UseTestUsersSync = ReturnType<typeof useTestUsersSync>;
 expectTypeOf<UseTestUsersSync["sync"]>().parameter(0).toEqualTypeOf<TestUserInfos[]>();
+expectTypeOf<null>().toExtend<Parameters<UseTestUsersSync["sync"]>[1]>();
 expectTypeOf<UseTestUsersSync["sync"]>().returns.toEqualTypeOf<Ref<TestUserInfos[]>>();
 
 type UseTestUserTrack = ReturnType<typeof useTestUserTrack>;
