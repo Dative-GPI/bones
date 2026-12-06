@@ -9,8 +9,8 @@ export class ComposableFactory {
         return ComposableFactory.createGet<TDetails, [id: string]>(service, (args, controller) => service.get(args[0], controller), applyFactory);
     }
 
-    public static getMany<TDetails extends TInfos, TInfos, TFilter>(service: { getMany(filter?: TFilter, controller?: AbortController): Promise<TInfos[]> } & INotifyService<TDetails>, applyFactory?: () => (entities: Ref<TInfos[]>) => void) {
-        return ComposableFactory.createGetMany<TDetails, TInfos, [filter?: TFilter]>(service, (args, controller) => service.getMany(args[0], controller), applyFactory);
+    public static getMany<TDetails extends TInfos, TInfos, TFilter>(service: { getMany(filter?: TFilter | null, controller?: AbortController): Promise<TInfos[]> } & INotifyService<TDetails>, applyFactory?: () => (entities: Ref<TInfos[]>) => void) {
+        return ComposableFactory.createGetMany<TDetails, TInfos, [filter?: TFilter | null]>(service, (args, controller) => service.getMany(args[0], controller), applyFactory);
     }
 
     public static create<TCreateDTO, TDetails>(service: { create(payload: TCreateDTO): Promise<TDetails> } & INotifyService<TDetails>, applyFactory?: () => (entity: Ref<TDetails>) => void) {
@@ -332,7 +332,7 @@ export class ComposableFactory {
                 subscribersIds = [];
             });
 
-            const sync = <TFilter>(entities: TInfos[], filter?: TFilter, customFilter?: (el: TDetails) => boolean) => {
+            const sync = <TFilter>(entities: TInfos[], filter?: TFilter | null, customFilter?: (el: TDetails) => boolean) => {
                 const synceds = ref(entities) as Ref<TInfos[]>;
 
                 const filterMethod = customFilter || (filter ? FilterFactory.create(filter) : (el: TInfos) => true);
@@ -358,7 +358,7 @@ export class ComposableFactory {
                 subscribersIds = [];
             });
 
-            const sync = <TFilter>(entities: Ref<TInfos[]>, filter?: TFilter, customFilter?: (el: TDetails) => boolean) => {
+            const sync = <TFilter>(entities: Ref<TInfos[]>, filter?: TFilter | null, customFilter?: (el: TDetails) => boolean) => {
                 const filterMethod = customFilter || (filter ? FilterFactory.create(filter) : (el: TInfos) => true);
 
                 subscribersIds.push(service.subscribe("all", onCollectionChanged(entities, filterMethod)));
