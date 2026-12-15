@@ -1,4 +1,4 @@
-import { type Ref, onUnmounted, ref, computed } from "vue";
+import { type Ref, type ShallowRef, onUnmounted, ref, shallowRef, computed } from "vue";
 
 import { FilterFactory } from "./filterFactory";
 import type { INotifyService } from "../abstractions";
@@ -9,7 +9,7 @@ export class ComposableFactory {
         return ComposableFactory.createGet<TDetails, [id: string]>(service, (args, controller) => service.get(args[0], controller), applyFactory);
     }
 
-    public static getMany<TDetails extends TInfos, TInfos, TFilter>(service: { getMany(filter?: TFilter | null, controller?: AbortController): Promise<TInfos[]> } & INotifyService<TDetails>, applyFactory?: () => (entities: Ref<TInfos[]>) => void) {
+    public static getMany<TDetails extends TInfos, TInfos, TFilter>(service: { getMany(filter?: TFilter | null, controller?: AbortController): Promise<TInfos[]> } & INotifyService<TDetails>, applyFactory?: () => (entities: ShallowRef<TInfos[]>) => void) {
         return ComposableFactory.createGetMany<TDetails, TInfos, [filter?: TFilter | null]>(service, (args, controller) => service.getMany(args[0], controller), applyFactory);
     }
 
@@ -148,7 +148,7 @@ export class ComposableFactory {
         }
     }
 
-    public static customGetMany<TDetails extends TInfos, TInfos, TArgs extends any[]>(service: INotifyService<TDetails>, method: (...args: TArgs) => Promise<TInfos[]>, applyFactory?: () => (entities: Ref<TInfos[]>) => void) {
+    public static customGetMany<TDetails extends TInfos, TInfos, TArgs extends any[]>(service: INotifyService<TDetails>, method: (...args: TArgs) => Promise<TInfos[]>, applyFactory?: () => (entities: ShallowRef<TInfos[]>) => void) {
         return ComposableFactory.createGetMany<TDetails, TInfos, TArgs>(service, args => method(...args), applyFactory);
     }
 
@@ -161,8 +161,15 @@ export class ComposableFactory {
      * what to do with the controller. `getMany` passes it to `service.getMany`, so the previous HTTP request is
      * cancelled; `customGetMany` drops it, since a custom method takes no controller: the previous request runs to the
      * end and its result is ignored.
+     *
+     * The list is in a `shallowRef`: Vue only sees the replacement of its array. The entities are not reactive, which
+     * would be slow on a long list, and each notification assigns a new array. `apply`, like any code that changes the
+     * list, must do the same: put a new entity in a new array (`entities.value = entities.value.map(...)`). Vue would
+     * not see an entity or the array changed in place, nor a `sync` on a list inside an entity.
+     *
+     * To get reactive entities, wrap the list where it is used: `computed(() => reactive(entities.value))`.
      */
-    private static createGetMany<TDetails extends TInfos, TInfos, TArgs extends any[]>(service: INotifyService<TDetails>, method: (args: TArgs, controller: AbortController) => Promise<TInfos[]>, applyFactory?: () => (entities: Ref<TInfos[]>) => void) {
+    private static createGetMany<TDetails extends TInfos, TInfos, TArgs extends any[]>(service: INotifyService<TDetails>, method: (args: TArgs, controller: AbortController) => Promise<TInfos[]>, applyFactory?: () => (entities: ShallowRef<TInfos[]>) => void) {
         return () => {
             const apply = applyFactory ? applyFactory() : () => { };
             let subscribersIds: number[] = [];
@@ -174,7 +181,7 @@ export class ComposableFactory {
 
             const _pending = ref(0);
             const fetching = computed(() => _pending.value > 0);
-            const _entities = ref<TInfos[]>([]) as Ref<TInfos[]>;
+            const _entities = shallowRef<TInfos[]>([]);
             let lastArgs: TArgs | null = null;
             let controller: AbortController | null = null;
 
