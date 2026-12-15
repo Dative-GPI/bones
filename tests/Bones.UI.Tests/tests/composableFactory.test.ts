@@ -2,8 +2,9 @@
  * @jest-environment jsdom
  */
 
-import { ComposableFactory, ServiceFactory } from '@dative-gpi/bones-ui';
+import { ComposableFactory, NotifyService, ServiceFactory } from '@dative-gpi/bones-ui';
 import MockAdapter from 'axios-mock-adapter';
+import { computed, ref, shallowRef, type Ref } from 'vue';
 
 import { TestUserDetails } from '../models/testUserDetails';
 import { TestUserInfos } from '../models/testUserInfos';
@@ -213,5 +214,54 @@ describe('getMany filter', () => {
 
     expect(mock.history.post).toEqual([]);
     expect(mock.history.get.map(request => request.url)).toEqual([url]);
+  });
+});
+
+const labels = (entities: Ref<TestUserInfos[]>) => entities.value.map(entity => entity.label);
+
+describe('syncRef', () => {
+  type Case = [name: string, notify: (service: NotifyService<TestUserDetails>) => void, expected: string[]];
+
+  const user = (id: string, label: string) => new TestUserDetails({ id, label });
+
+  // Every case of onCollectionChanged, for a list that holds "a" (id 1) and "b" (id 2) and a filter that refuses "out"
+  const cases: Case[] = [
+    ...(["add", "update"] as const).flatMap((event): Case[] => [
+      [`${event} an unknown entity`, service => service.notify(event, user("3", "c")), ["a", "b", "c"]],
+      [`${event} a known entity`, service => service.notify(event, user("1", "new")), ["new", "b"]],
+      [`${event} an unknown entity refused by the filter`, service => service.notify(event, user("3", "out")), ["a", "b"]],
+      [`${event} a known entity refused by the filter`, service => service.notify(event, user("1", "out")), ["b"]]
+    ]),
+    ["delete a known entity", service => service.notify("delete", "1"), ["b"]],
+    ["delete an unknown entity", service => service.notify("delete", "3"), ["a", "b"]]
+  ];
+
+  const syncedList = (makeRef: (array: TestUserInfos[]) => Ref<TestUserInfos[]>) => {
+    const service = new NotifyService<TestUserDetails>(`sync-ref-${++serviceCount}`);
+    const entities = makeRef([user("1", "a"), user("2", "b")]);
+    ComposableFactory.syncRef<TestUserDetails, TestUserInfos>(service)().sync(entities, null, el => el.label !== "out");
+    return { service, entities, array: entities.value };
+  };
+
+  test.each(cases)('a ref changes its array in place: %s', (_name, notify, expected) => {
+    const { service, entities, array } = syncedList(ref);
+
+    notify(service);
+
+    expect(labels(entities)).toEqual(expected);
+    expect(entities.value).toBe(array);
+  });
+
+  test.each(cases)('a shallowRef gets a new array, unless nothing changes: %s', (_name, notify, expected) => {
+    const { service, entities, array } = syncedList(shallowRef);
+    const computedLabels = computed(() => labels(entities));
+    expect(computedLabels.value).toEqual(["a", "b"]);
+
+    notify(service);
+
+    expect(computedLabels.value).toEqual(expected);
+    expect(entities.value === array).toBe(expected.join() === "a,b");
+    expect(array.map(entity => entity.label)).toEqual(["a", "b"]);
+    expect(entities.value).toContain(array[1]);
   });
 });

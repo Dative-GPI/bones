@@ -1,6 +1,11 @@
-import type { Ref } from "vue";
+import { isShallow, type Ref } from "vue";
 import type { AllCallback, NotifyEvent } from "../abstractions/inotifyService";
 
+/**
+ * Applies the notifications of a service to a list: adds, replaces or removes the notified entity. The array is
+ * changed in place, unless the list is in a `shallowRef`: Vue then only sees the replacement of the array, so each
+ * change assigns a new one, where the other entities keep their reference.
+ */
 export function onCollectionChanged<TInfos, TDetails extends TInfos>(
     entities: Ref<TInfos[]>,
     filter: (el: TDetails) => boolean = (el: TDetails) => true,
@@ -47,28 +52,38 @@ export function onEntityChanged<TDetails>(
     return result;
 }
 
+function change<TInfos>(entities: Ref<TInfos[]>, mutate: (collection: TInfos[]) => void) {
+    if (isShallow(entities)) {
+        const collection = [...entities.value];
+        mutate(collection);
+        entities.value = collection;
+    }
+    else {
+        mutate(entities.value);
+    }
+}
+
 function add<TInfos, TDetails extends TInfos>(
     entities: Ref<TInfos[]>,
     payload: TDetails,
     identifier: (e1: TInfos) => any,
     filter: (el: TDetails) => boolean
 ) {
-    const collection = entities.value;
     const payloadId = identifier(payload);
-    const index = collection.findIndex(el => identifier(el) === payloadId);
+    const index = entities.value.findIndex(el => identifier(el) === payloadId);
     const shouldBeAdded = filter(payload);
 
     if (index == -1 && shouldBeAdded) {
-        collection.push(payload);
+        change(entities, collection => collection.push(payload));
     }
     else if (index == -1 && !shouldBeAdded) {
         // nothing to do
     }
     else if (index != -1 && !shouldBeAdded) {
-        collection.splice(index, 1);
+        change(entities, collection => collection.splice(index, 1));
     }
     else { // index != -1 && shouldBeAdded
-        collection.splice(index, 1, payload);
+        change(entities, collection => collection.splice(index, 1, payload));
     }
 }
 
@@ -78,19 +93,18 @@ function update<TInfos, TDetails extends TInfos>(
     identifier: (e1: TInfos) => any,
     filter: (el: TDetails) => boolean
 ) {
-    const collection = entities.value;
     const payloadId = identifier(payload);
-    const index = collection.findIndex(el => identifier(el) === payloadId);
+    const index = entities.value.findIndex(el => identifier(el) === payloadId);
     const shouldBeUpdated = filter(payload);
 
     if (index != -1 && shouldBeUpdated) {
-        collection.splice(index, 1, payload);
+        change(entities, collection => collection.splice(index, 1, payload));
     }
     else if (index != -1 && !shouldBeUpdated) {
-        collection.splice(index, 1);
+        change(entities, collection => collection.splice(index, 1));
     }
     else if (index == -1 && shouldBeUpdated) {
-        collection.push(payload);
+        change(entities, collection => collection.push(payload));
     }
     else {
         // index == -1 && !shouldBeUpdated
@@ -102,10 +116,9 @@ function remove<TInfos>(
     payload: any,
     identifier: (e1: TInfos) => any
 ) {
-    const collection = entities.value;
-    const index = collection.findIndex(el => identifier(el) === payload);
+    const index = entities.value.findIndex(el => identifier(el) === payload);
     if (index != -1) {
-        collection.splice(index, 1);
+        change(entities, collection => collection.splice(index, 1));
     }
 }
 
