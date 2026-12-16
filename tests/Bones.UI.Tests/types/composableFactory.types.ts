@@ -3,7 +3,7 @@
  * run by `npm test`). This file is never executed: it replaces hovering the composables in the editor.
  * When a signature changes on purpose, update the expected type here; otherwise the build fails.
  */
-import type { ComputedRef, Ref } from "vue";
+import type { ComputedRef, Ref, ShallowRef } from "vue";
 import { expectTypeOf } from "expect-type";
 
 import type { CreateTestUserDTO, TestUserDetails, UpdateTestUserDTO } from "../models/testUserDetails";
@@ -30,10 +30,10 @@ expectTypeOf<UseTestUser["get"]>().toEqualTypeOf<(id: string) => Promise<Ref<Tes
 expectTypeOf<UseTestUser["entity"]>().toEqualTypeOf<Ref<TestUserDetails | null>>();
 expectTypeOf<UseTestUser["getting"]>().toEqualTypeOf<ComputedRef<boolean>>();
 
-// getMany: the filter only, the back filters the list; null, as undefined, is no filter
+// getMany: the filter only, the back filters the list; null, as undefined, is no filter. The entities are not reactive.
 type UseTestUsers = ReturnType<typeof useTestUsers>;
-expectTypeOf<UseTestUsers["getMany"]>().toEqualTypeOf<(filter?: TestUserFilter | null) => Promise<Ref<TestUserInfos[]>>>();
-expectTypeOf<UseTestUsers["entities"]>().toEqualTypeOf<Ref<TestUserInfos[]>>();
+expectTypeOf<UseTestUsers["getMany"]>().toEqualTypeOf<(filter?: TestUserFilter | null) => Promise<ShallowRef<TestUserInfos[]>>>();
+expectTypeOf<UseTestUsers["entities"]>().toEqualTypeOf<ShallowRef<TestUserInfos[]>>();
 expectTypeOf<UseTestUsers["fetching"]>().toEqualTypeOf<ComputedRef<boolean>>();
 
 declare const testUsers: UseTestUsers;
@@ -64,8 +64,8 @@ expectTypeOf<UseComplexCurrentUser["get"]>().toEqualTypeOf<(p1: string, p2: numb
 
 // customGetMany on a method made with addCustomCancellable: the caller gives the controller itself
 type UseComplexGetMany = ReturnType<typeof useComplexGetMany>;
-expectTypeOf<UseComplexGetMany["getMany"]>().toEqualTypeOf<(p1: string, p2: number, controller: AbortController) => Promise<Ref<TestUserDetails[]>>>();
-expectTypeOf<UseComplexGetMany["entities"]>().toEqualTypeOf<Ref<TestUserDetails[]>>();
+expectTypeOf<UseComplexGetMany["getMany"]>().toEqualTypeOf<(p1: string, p2: number, controller: AbortController) => Promise<ShallowRef<TestUserDetails[]>>>();
+expectTypeOf<UseComplexGetMany["entities"]>().toEqualTypeOf<ShallowRef<TestUserDetails[]>>();
 
 // custom
 type UseLogin = ReturnType<typeof useLogin>;
