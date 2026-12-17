@@ -2,7 +2,7 @@ using System;
 using System.Linq.Expressions;
 using Akka.Actor;
 using Akka.TestKit;
-using Akka.TestKit.Xunit;
+using Akka.TestKit.Xunit2;
 using Bones.Tests;
 using Microsoft.Extensions.Logging;
 using Xunit.Abstractions;
