@@ -85,7 +85,26 @@ namespace Bones.Monitoring.Core
             if (!String.IsNullOrWhiteSpace(scrapingEndpoint))
             {
                 builder.SetMaxMetricPointsPerMetricStream(maxCardinality);
-                builder.AddPrometheusHttpListener(options => options.UriPrefixes = new string[] { scrapingEndpoint });
+                // Depuis OpenTelemetry.Exporter.Prometheus.HttpListener 1.10, UriPrefixes est remplacé par Host / Port / ScrapeEndpointPath.
+                // On garde la signature (un préfixe d'URI, ex. "http://+:9464/metrics/") et on la décompose.
+                var match = Regex.Match(scrapingEndpoint, @"^https?://(?<host>[^:/]+)(?::(?<port>\d+))?(?<path>/[^?#]*)?$");
+                if (!match.Success)
+                {
+                    throw new ArgumentException($"Invalid prometheus scraping endpoint: {scrapingEndpoint}", nameof(scrapingEndpoint));
+                }
+
+                builder.AddPrometheusHttpListener(options =>
+                {
+                    options.Host = match.Groups["host"].Value;
+                    if (match.Groups["port"].Success)
+                    {
+                        options.Port = int.Parse(match.Groups["port"].Value);
+                    }
+                    if (match.Groups["path"].Success && match.Groups["path"].Value.Trim('/').Length > 0)
+                    {
+                        options.ScrapeEndpointPath = "/" + match.Groups["path"].Value.Trim('/');
+                    }
+                });
                 Console.WriteLine($"Exposing metrics at : {scrapingEndpoint}");
             }
             else
