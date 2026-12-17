@@ -19,10 +19,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Akka" Version="1.5.14" />
-    <PackageReference Include="Akka.DependencyInjection" Version="1.5.14" />
-    <PackageReference Include="Akka.TestKit" Version="1.5.14" />
-    <PackageReference Include="Akka.TestKit.Xunit" Version="1.5.14" />
+    <PackageReference Include="Akka" Version="1.5.76" />
+    <PackageReference Include="Akka.DependencyInjection" Version="1.5.76" />
+    <PackageReference Include="Akka.TestKit" Version="1.5.76" />
+    <PackageReference Include="Akka.TestKit.Xunit2" Version="1.5.76" />
   </ItemGroup>
 
 </Project>
