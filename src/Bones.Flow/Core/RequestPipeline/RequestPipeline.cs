@@ -16,7 +16,7 @@ using Bones.Monitoring.Core;
 
 namespace Bones.Flow.Core
 {
-    internal class RequestPipeline<TRequest> : IPipeline<TRequest>
+    internal class RequestPipeline<TRequest> : IPipeline<TRequest>, IPipelineDescription
         where TRequest : IRequest
     {
         List<IMiddleware<TRequest>> _middlewares;
@@ -80,6 +80,26 @@ namespace Bones.Flow.Core
             EnsureConfigured();
 
             await ExecutePipeline(request, cancellationToken, next);
+        }
+
+        public IReadOnlyList<Type> MiddlewareTypes
+        {
+            get
+            {
+                EnsureConfigured();
+                return _middlewares.Select(m => m.GetType()).ToList();
+            }
+        }
+
+        public IReadOnlyList<Type> HookTypes
+        {
+            get
+            {
+                EnsureConfigured();
+                return _successHandlers.Select(h => h.GetType())
+                    .Concat(_failureHandlers.Select(h => h.GetType()))
+                    .ToList();
+            }
         }
 
         private void EnsureConfigured()

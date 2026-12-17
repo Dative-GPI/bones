@@ -16,7 +16,7 @@ using Bones.Monitoring.Core;
 
 namespace Bones.Flow.Core
 {
-    internal class RequestResultPipeline<TRequest, TResult> : IPipeline<TRequest, TResult>
+    internal class RequestResultPipeline<TRequest, TResult> : IPipeline<TRequest, TResult>, IPipelineDescription
         where TRequest : IRequest<TResult>
     {
         List<MiddlewareType> _middlewareTypes;
@@ -110,6 +110,39 @@ namespace Bones.Flow.Core
             var result = await ExecutePipeline(request, cancellationToken, next);
 
             return result;
+        }
+
+        public IReadOnlyList<Type> MiddlewareTypes
+        {
+            get
+            {
+                EnsureConfigured();
+
+                var types = new List<Type>(_middlewareTypes.Count);
+                int requestIndex = 0, requestResultIndex = 0;
+
+                foreach (var middlewareType in _middlewareTypes)
+                {
+                    types.Add(middlewareType == MiddlewareType.RequestMiddleware
+                        ? _requestMiddlewares[requestIndex++].GetType()
+                        : _requestResultMiddlewares[requestResultIndex++].GetType());
+                }
+
+                return types;
+            }
+        }
+
+        public IReadOnlyList<Type> HookTypes
+        {
+            get
+            {
+                EnsureConfigured();
+
+                return _requestSuccessHandlers.Select(h => h.GetType())
+                    .Concat(_requestResultSuccessHandlers.Select(h => h.GetType()))
+                    .Concat(_failureHandlers.Select(h => h.GetType()))
+                    .ToList();
+            }
         }
 
         private void EnsureConfigured()
