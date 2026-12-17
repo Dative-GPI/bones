@@ -8,8 +8,8 @@
 
   <ItemGroup>
     <PackageReference Include="Akka" Version="1.5.14" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.0" />
-    <PackageReference Include="System.Diagnostics.Diagnosticsource" Version="8.0.1" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
+    <PackageReference Include="System.Diagnostics.Diagnosticsource" Version="11.0.0" />
   </ItemGroup>
 
   <ItemGroup>
