@@ -50,7 +50,7 @@ namespace Demo.Flow.Console
                     services.AddScoped<ICommandHandler<HelloWorldCommand>>(sp =>
                     {
                         var pipeline = sp.GetPipelineFactory<HelloWorldCommand>()
-                            .Add<WriteLineLicitMiddleware>()
+                            .With<WriteLineLicitMiddleware>()
                             .Add<HelloWorldCommandHandler>()
                             .OnSuccess<LogRequestHandler<HelloWorldCommand>>()
                             .OnFailure<LogExceptionHandler<HelloWorldCommand>>()

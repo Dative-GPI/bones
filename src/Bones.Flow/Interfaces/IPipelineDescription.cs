@@ -11,7 +11,7 @@ namespace Bones.Flow
     public interface IPipelineDescription
     {
         /// <summary>
-        /// Types concrets des middlewares (gardes .With et middlewares .Add), dans l'ordre d'exécution.
+        /// Types concrets des middlewares (.With) et des handlers (.Add), dans l'ordre d'exécution.
         /// </summary>
         IReadOnlyList<Type> MiddlewareTypes { get; }
 

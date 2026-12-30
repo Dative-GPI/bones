@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Bones.Flow.Core
 {
-    internal class RequestPipelineFactory<TRequest> : IPipelineFactory<TRequest> where TRequest : IRequest
+    internal class RequestPipelineFactory<TRequest> : IPipelineFactory<TRequest>, IPendingPipelineFactory<TRequest> where TRequest : IRequest
     {
         List<IMiddleware<TRequest>> _middlewares;
         List<ISuccessHandler<TRequest>> _successHandlers;
@@ -35,6 +35,20 @@ namespace Bones.Flow.Core
             return this;
         }
         
+        public IPendingPipelineFactory<TRequest> With<TMiddleware>() where TMiddleware : IMiddleware<TRequest>
+        {
+            var middleware = _provider.GetRequiredService<TMiddleware>();
+
+            return With(middleware);
+        }
+
+        public IPendingPipelineFactory<TRequest> With<TMiddleware>(TMiddleware middleware) where TMiddleware : IMiddleware<TRequest>
+        {
+            _middlewares.Add(middleware);
+
+            return this;
+        }
+
         public IPipelineFactory<TRequest> OnFailure<THandler>() where THandler : IFailureHandler<TRequest>
         {
             var handler = _provider.GetRequiredService<THandler>();
